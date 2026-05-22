@@ -1,8 +1,8 @@
-export const analyzePolicy = async (policyText) => {
+export const analyzePolicy = async ({ url, policyText }) => {
   const response = await fetch('/api/analyze', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ policyText }),
+    body: JSON.stringify({ url, policyText }),
   })
 
   if (!response.ok) {

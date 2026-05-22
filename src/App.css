@@ -159,20 +159,19 @@ body {
   color: #818cf8;
 }
 
-.policy-textarea {
+.url-input {
   width: 100%;
   background: transparent;
   border: none;
-  padding: 16px 18px;
+  padding: 18px 18px;
   color: var(--text);
-  font-size: 0.9rem;
+  font-size: 1rem;
   font-family: inherit;
-  resize: vertical;
   outline: none;
   line-height: 1.6;
 }
 
-.policy-textarea::placeholder {
+.url-input::placeholder {
   color: var(--text-muted);
 }
 

@@ -1,3 +1,33 @@
+async function fetchPolicyFromUrl(url) {
+  const res = await fetch(url, {
+    headers: {
+      'User-Agent': 'Mozilla/5.0 (compatible; PrivacyPolicyExplainer/1.0)',
+      'Accept': 'text/html,application/xhtml+xml',
+    },
+    redirect: 'follow',
+  })
+  if (!res.ok) {
+    throw new Error(`Could not fetch that URL (${res.status}). Try copying and pasting the policy text instead.`)
+  }
+  const html = await res.text()
+  return html
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<nav[\s\S]*?<\/nav>/gi, '')
+    .replace(/<header[\s\S]*?<\/header>/gi, '')
+    .replace(/<footer[\s\S]*?<\/footer>/gi, '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 60000)
+}
+
 const SYSTEM_PROMPT = `You are a privacy policy analyst. Your job is to read privacy policies and translate them into plain, honest language that any person can understand — no legal background required.
 
 You are familiar with Daniel Solove's "consent dilemma": the idea that notice-and-consent frameworks fail ordinary users because policies are too long, too complex, and too obscure to be meaningfully read. Your analysis should surface exactly the kind of information Solove argues users are never actually given.
@@ -52,21 +82,32 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' })
   }
 
-  const { policyText } = req.body
-  if (!policyText || !policyText.trim()) {
-    return res.status(400).json({ error: 'policyText is required' })
-  }
+  const { policyText, url } = req.body
 
   const apiKey = process.env.GEMINI_API_KEY
   if (!apiKey) {
     return res.status(500).json({ error: 'Server is missing GEMINI_API_KEY. Contact the site owner.' })
   }
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`
+  let textToAnalyze = policyText
+
+  if (url) {
+    try {
+      textToAnalyze = await fetchPolicyFromUrl(url)
+    } catch (err) {
+      return res.status(400).json({ error: err.message })
+    }
+  }
+
+  if (!textToAnalyze || !textToAnalyze.trim()) {
+    return res.status(400).json({ error: 'No policy text found. Try a different URL.' })
+  }
+
+  const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`
 
   let geminiRes
   try {
-    geminiRes = await fetch(url, {
+    geminiRes = await fetch(geminiUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -74,7 +115,7 @@ export default async function handler(req, res) {
         contents: [
           {
             role: 'user',
-            parts: [{ text: USER_PROMPT_TEMPLATE.replace('{{POLICY_TEXT}}', policyText) }],
+            parts: [{ text: USER_PROMPT_TEMPLATE.replace('{{POLICY_TEXT}}', textToAnalyze) }],
           },
         ],
         generationConfig: { maxOutputTokens: 4096, temperature: 0.4 },

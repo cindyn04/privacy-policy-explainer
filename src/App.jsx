@@ -96,29 +96,42 @@ function Results({ data, onCopy, copied }) {
   )
 }
 
+function isValidUrl(str) {
+  try {
+    const u = new URL(str)
+    return u.protocol === 'http:' || u.protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
 export default function App() {
-  const [policyText, setPolicyText] = useState('')
+  const [url, setUrl] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const [results, setResults] = useState(null)
   const [copied, setCopied] = useState(false)
 
   const loadExample = (example) => {
-    setPolicyText(example.text)
+    setUrl(example.url)
     setResults(null)
     setError(null)
   }
 
   const handleAnalyze = async () => {
-    if (!policyText.trim()) {
-      setError('Please paste a privacy policy before analyzing.')
+    if (!url.trim()) {
+      setError('Please enter a URL to a privacy policy.')
+      return
+    }
+    if (!isValidUrl(url.trim())) {
+      setError('Please enter a valid URL starting with https://')
       return
     }
     setLoading(true)
     setError(null)
     setResults(null)
     try {
-      const data = await analyzePolicy(policyText)
+      const data = await analyzePolicy({ url: url.trim() })
       setResults(data)
     } catch (err) {
       setError(err.message || 'Something went wrong. Please try again.')
@@ -140,7 +153,7 @@ export default function App() {
       <header className="header">
         <h1>Privacy Policy Explainer</h1>
         <p className="tagline">
-          Paste any privacy policy and get a plain-language breakdown — what they collect, who they share it with, and what you're actually agreeing to.
+          Paste a link to any company's privacy policy and get a plain-language breakdown — what they collect, who they share it with, and what you're actually agreeing to.
         </p>
         <p className="subtagline">
           Grounded in Daniel Solove's "consent dilemma": policies are deliberately unreadable. This tool makes them readable.
@@ -150,7 +163,7 @@ export default function App() {
       <main className="main">
         <div className="input-section">
           <div className="input-header">
-            <label htmlFor="policy-input">Privacy Policy Text</label>
+            <label htmlFor="policy-url">Privacy Policy URL</label>
             <div className="examples-bar">
               <span>Try an example:</span>
               {EXAMPLES.map((ex) => (
@@ -160,16 +173,17 @@ export default function App() {
               ))}
             </div>
           </div>
-          <textarea
-            id="policy-input"
-            className="policy-textarea"
-            placeholder="Paste a privacy policy here..."
-            value={policyText}
-            onChange={(e) => setPolicyText(e.target.value)}
-            rows={12}
+          <input
+            id="policy-url"
+            type="url"
+            className="url-input"
+            placeholder="https://example.com/privacy-policy"
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && handleAnalyze()}
           />
           <div className="input-footer">
-            <span className="char-count">{policyText.length.toLocaleString()} characters</span>
+            <span className="char-count" />
             <button
               className="analyze-btn"
               onClick={handleAnalyze}
